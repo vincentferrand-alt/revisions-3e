@@ -1,6 +1,6 @@
 // Service worker minimal : permet l'installation et l'usage hors-ligne.
 // Pour forcer une mise à jour chez tous les utilisateurs, change le numéro de version ci-dessous.
-const CACHE = 'revisions-3e-v1';
+const CACHE = 'revisions-3e-v2';
 const FICHIERS = [
   './',
   './index.html',
