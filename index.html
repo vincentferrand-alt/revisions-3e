@@ -22,6 +22,14 @@
     } catch (e) {}
   })();
 </script>
+<script>
+  // Intro animée : affichée seulement à la première visite (ou avec ?intro=1 dans l'adresse)
+  (function () {
+    try {
+      if (/[?&]intro=1(&|$)/.test(location.search) || !localStorage.getItem('revisions3e-intro')) document.documentElement.classList.add('ix-on');
+    } catch (e) {}
+  })();
+</script>
 <style>
   :root {
     --bg: #f4f6fb; --card: #ffffff; --text: #1e293b; --muted: #64748b;
@@ -229,8 +237,319 @@
   }
   .toast.show { opacity: 1; }
 </style>
+<style id="ix-css">
+  /* =====================================================================
+     INTRO ANIMÉE (première visite) — tout est préfixé « ix- » pour ne rien
+     toucher au reste du site. Rien ne s'affiche si html.ix-on est absent.
+     ===================================================================== */
+  #ix { display: none; position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    background: #4f46e5; }
+  html.ix-on #ix { display: block; }
+  html.ix-on, html.ix-on body { overflow: hidden; }
+  #ix.ix-leave { opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+  #ix.ix-leave.fast { transition-duration: .3s; }
+  #ix *, #ix *::before, #ix *::after { box-sizing: border-box; }
+  #ix button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+
+  .ix-bg { position: absolute; inset: 0; background: linear-gradient(150deg, #4f46e5, #7c3aed 55%, #db2777); }
+  .ix-deco { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .ix-deco i { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .13); }
+  .ix-deco i:nth-child(1) { width: 70vmax; height: 70vmax; left: -30vmax; top: -25vmax; animation: ix-drift 7s ease-in-out infinite alternate; }
+  .ix-deco i:nth-child(2) { width: 45vmax; height: 45vmax; right: -18vmax; bottom: -15vmax; background: rgba(0, 0, 0, .1); animation: ix-drift 5s ease-in-out -2s infinite alternate-reverse; }
+  .ix-deco i:nth-child(3) { width: 16vmax; height: 16vmax; right: 8vw; top: 12vh; border: 3px solid rgba(255, 255, 255, .25); background: none; animation: ix-drift 4s ease-in-out -1s infinite alternate; }
+  @keyframes ix-drift { to { transform: translate(6vmax, 4vmax) scale(1.08); } }
+  .ix-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 6; }
+  .ix-flash.on { animation: ix-flash .24s ease-out; }
+  @keyframes ix-flash { 0% { opacity: .8; } 100% { opacity: 0; } }
+
+  .ix-stage { position: absolute; top: 0; bottom: 0; left: 50%; width: min(100vw, 520px); transform: translateX(-50%);
+    container-type: inline-size; }
+
+  /* ---------- Barre du haut : progression, son, passer ---------- */
+  .ix-prog { position: absolute; z-index: 8; left: 10px; right: 10px; top: calc(env(safe-area-inset-top) + 8px);
+    display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
+  #ix.ix-playing .ix-prog { opacity: 1; }
+  .ix-prog i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .3); overflow: hidden; }
+  .ix-prog b { display: block; height: 100%; width: 0; background: #fff; border-radius: inherit; }
+  .ix-top { position: absolute; z-index: 8; left: 10px; right: 10px; top: calc(env(safe-area-inset-top) + 20px);
+    display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  .ix-top > * { pointer-events: auto; }
+  .ix-mute { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(0, 0, 0, .28) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .ix-mute svg { width: 22px; height: 22px; }
+  .ix-skip { height: 44px; padding: 0 18px !important; border-radius: 99px; font-weight: 800 !important; font-size: 15px !important;
+    letter-spacing: .02em; background: rgba(0, 0, 0, .28) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .ix-mute:focus-visible, .ix-skip:focus-visible, .ix-play:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+  /* ---------- Écran d'accueil ---------- */
+  .ix-welcome { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 80px 24px 40px; text-align: center; }
+  .ix-wlogo { width: 84px; height: 84px; border-radius: 24px; background: rgba(255, 255, 255, .2); display: grid; place-items: center;
+    font-weight: 900; font-size: 38px; box-shadow: 0 10px 30px rgba(0, 0, 0, .2); animation: ix-pop .6s cubic-bezier(.2, 1.5, .4, 1) both; }
+  .ix-wtitle { font-weight: 900; font-size: min(14vw, 64px); font-size: min(14cqw, 9vh); line-height: .95; letter-spacing: -.02em;
+    text-shadow: 0 .06em 0 rgba(0, 0, 0, .2); animation: ix-pop .6s .1s cubic-bezier(.2, 1.5, .4, 1) both; }
+  .ix-wtitle sup { font-size: .5em; }
+  .ix-wsub { margin: 0; font-size: 17px; line-height: 1.4; opacity: .92; max-width: 340px; animation: ix-fade .5s .25s both; }
+  .ix-play { margin-top: 18px; display: inline-flex; align-items: center; gap: 12px; padding: 20px 38px !important;
+    border-radius: 99px; background: #fff !important; color: #4f46e5 !important; font-weight: 900 !important; font-size: 24px !important;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .25); position: relative; animation: ix-pop .6s .35s cubic-bezier(.2, 1.5, .4, 1) both; }
+  .ix-play::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; border: 3px solid rgba(255, 255, 255, .8);
+    animation: ix-pulse 1.6s 1s ease-out infinite; pointer-events: none; }
+  .ix-play svg { width: 26px; height: 26px; }
+  .ix-play:active { transform: scale(.96); }
+  .ix-wnote { margin: 4px 0 0; font-size: 14px; opacity: .8; animation: ix-fade .5s .5s both; }
+  @keyframes ix-pulse { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
+  @keyframes ix-pop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes ix-fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- Scène et textes géants ---------- */
+  .ix-scene { position: absolute; inset: 0; }
+  .ix-txt { position: absolute; z-index: 3; left: 3%; right: 3%; top: calc(env(safe-area-inset-top) + 9%); height: 21%;
+    display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 0 .24em; text-align: center;
+    font-weight: 900; text-transform: uppercase; line-height: .98; letter-spacing: -.02em;
+    font-size: min(12.5vw, 62px); font-size: min(12.5cqw, 7.6vh);
+    text-shadow: 0 .06em 0 rgba(0, 0, 0, .22); pointer-events: none; }
+  .ix-txt.mid { top: 0; bottom: 0; height: auto; font-size: min(19vw, 96px); font-size: min(19cqw, 12vh); }
+  .ix-txt.dark { color: #111; text-shadow: 0 .06em 0 rgba(255, 255, 255, .35); }
+  .ix-txt .w { display: inline-block; white-space: nowrap; position: relative; }
+  .ix-txt .s { flex: 0 0 100%; margin-top: .45em; font-size: max(14px, .27em); font-weight: 700; letter-spacing: 0;
+    text-transform: none; line-height: 1.25; text-shadow: none; opacity: .95; animation: ix-fade .35s .25s both; }
+  .ix-txt.ix-out { animation: ix-out .17s ease-in forwards; }
+  @keyframes ix-out { to { transform: scale(1.35); opacity: 0; filter: blur(4px); } }
+
+  .ix-a-zoom .w { animation: ix-zoom .42s cubic-bezier(.2, 1.35, .4, 1) both; }
+  @keyframes ix-zoom { 0% { transform: scale(3.2); opacity: 0; filter: blur(6px); } 55% { opacity: 1; filter: none; } 100% { transform: none; opacity: 1; } }
+  .ix-a-bounce .w { animation: ix-bounce .6s both; }
+  @keyframes ix-bounce {
+    0% { transform: translateY(-160%) scaleY(1.2); opacity: 0; }
+    45% { transform: translateY(0) scale(1.12, .82); opacity: 1; }
+    65% { transform: translateY(-16%) scale(.96, 1.06); }
+    82% { transform: translateY(0) scale(1.03, .97); }
+    100% { transform: none; opacity: 1; } }
+  .ix-a-slam .w { animation: ix-slam .38s cubic-bezier(.5, 0, .7, 1.4) both; }
+  @keyframes ix-slam { 0% { transform: scale(.15) rotate(-10deg); opacity: 0; } 70% { transform: scale(1.15) rotate(2deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+  .ix-a-glitch { animation: ix-shake .5s steps(2) both; }
+  .ix-a-glitch .w { animation: ix-flick .5s steps(1) both; }
+  .ix-a-glitch .w::before, .ix-a-glitch .w::after { content: attr(data-t); position: absolute; inset: 0; opacity: 0; text-shadow: none; }
+  .ix-a-glitch .w::before { color: #00e5ff; animation: ix-g1 .55s steps(1) both; }
+  .ix-a-glitch .w::after { color: #ff1f6b; animation: ix-g2 .55s steps(1) both; }
+  @keyframes ix-shake { 0% { transform: translate(0); } 20% { transform: translate(-6px, 3px); } 40% { transform: translate(7px, -4px); }
+    60% { transform: translate(-4px, -2px); } 80% { transform: translate(3px, 4px); } 100% { transform: none; } }
+  @keyframes ix-flick { 0% { opacity: 0; } 10% { opacity: 1; transform: skewX(-18deg); } 25% { opacity: .3; } 35% { opacity: 1; transform: skewX(10deg) scale(1.06); }
+    55% { transform: none; } 70% { transform: translateX(-3px); } 100% { opacity: 1; transform: none; } }
+  @keyframes ix-g1 { 0% { opacity: .9; clip-path: inset(0 0 60% 0); transform: translate(-.08em, -.02em); }
+    25% { clip-path: inset(40% 0 20% 0); transform: translate(.06em, 0); } 50% { clip-path: inset(10% 0 70% 0); transform: translate(-.05em, .02em); }
+    75% { clip-path: inset(70% 0 5% 0); transform: translate(.04em, 0); } 100% { opacity: 0; } }
+  @keyframes ix-g2 { 0% { opacity: .9; clip-path: inset(55% 0 0 0); transform: translate(.08em, .02em); }
+    25% { clip-path: inset(5% 0 65% 0); transform: translate(-.06em, 0); } 50% { clip-path: inset(60% 0 15% 0); transform: translate(.05em, -.02em); }
+    75% { clip-path: inset(20% 0 50% 0); transform: translate(-.04em, 0); } 100% { opacity: 0; } }
+  .ix-shake { animation: ix-shake .35s steps(3); }
+
+  /* ---------- Téléphone et caméra ---------- */
+  .ix-phone { position: absolute; z-index: 2; left: 7%; right: 7%; top: 31%; bottom: 3%; border-radius: 30px; padding: 7px;
+    background: #0b1020; box-shadow: 0 30px 60px -12px rgba(0, 0, 0, .5), 0 0 0 2px rgba(255, 255, 255, .18); }
+  .ix-scr { position: relative; width: 100%; height: 100%; border-radius: 23px; overflow: hidden; background: #f4f6fb; transform: translateZ(0); }
+  .ix-cam { position: absolute; inset: 0; transition: transform .45s cubic-bezier(.25, .9, .3, 1); }
+  .ix-in-up { animation: ix-pup .5s cubic-bezier(.2, .9, .3, 1.15) both; }
+  .ix-in-left { animation: ix-pleft .42s cubic-bezier(.2, .9, .3, 1.1) both; }
+  .ix-in-zoom { animation: ix-pzoom .42s cubic-bezier(.2, .9, .3, 1.25) both; }
+  .ix-in-tilt { animation: ix-ptilt .5s cubic-bezier(.2, .9, .3, 1.1) both; }
+  @keyframes ix-pup { from { transform: translateY(75%) rotate(-7deg); } to { transform: none; } }
+  @keyframes ix-pleft { from { transform: translateX(115%) rotate(9deg); } to { transform: none; } }
+  @keyframes ix-pzoom { from { transform: scale(.55); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes ix-ptilt { from { transform: perspective(900px) rotateY(-40deg) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* ---------- Doigt ---------- */
+  .ix-finger { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 5; pointer-events: none; opacity: 0;
+    transition: transform .3s cubic-bezier(.3, .9, .3, 1), opacity .15s; }
+  .ix-finger.show { opacity: 1; }
+  .ix-finger span { position: absolute; left: -22px; top: -3px; font-size: 54px; line-height: 1; transform-origin: 50% 0;
+    filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .35)); transition: transform .1s; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+  .ix-finger.tap span { transform: scale(.8) translateY(5px); }
+  .ix-ripple { position: absolute; z-index: 4; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: none;
+    border: 3px solid #fff; background: rgba(255, 255, 255, .35); animation: ix-ripple .5s ease-out forwards; }
+  @keyframes ix-ripple { from { transform: scale(.4); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
+
+  /* ---------- Confettis ---------- */
+  .ix-conf { position: absolute; z-index: 2; top: -4%; width: 10px; height: 16px; border-radius: 2px;
+    animation: ix-fall var(--d, 1.6s) var(--w, 0s) cubic-bezier(.3, .6, .6, 1) both; }
+  @keyframes ix-fall { from { transform: translate(0, 0) rotate(0); } to { transform: translate(var(--x, 0), 112vh) rotate(var(--r, 540deg)); } }
+  .ix-rays { position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; pointer-events: none;
+    background: repeating-conic-gradient(rgba(255, 255, 255, .16) 0 10deg, transparent 10deg 20deg); animation: ix-spin 8s linear infinite; }
+  @keyframes ix-spin { to { transform: rotate(360deg); } }
+  .ix-rainbow { background: linear-gradient(120deg, #f43f5e, #f59e0b, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e) !important;
+    background-size: 400% 400% !important; animation: ix-rb 2s linear infinite; }
+  @keyframes ix-rb { to { background-position: 100% 50%; } }
+  .ix-final-logo { position: absolute; z-index: 3; left: 50%; top: 68%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+    font-weight: 800; font-size: 20px; text-shadow: 0 2px 0 rgba(0, 0, 0, .2); animation: ix-fade .4s .35s both; white-space: nowrap; }
+  .ix-final-logo b { width: 44px; height: 44px; border-radius: 13px; background: rgba(255, 255, 255, .25); display: grid; place-items: center; font-weight: 900; }
+
+  /* ---------- Reconstitution des écrans du site (largeur de base 360 px) ---------- */
+  .ix-ui { position: absolute; left: 0; top: 0; width: 360px; transform-origin: 0 0; overflow: hidden; background: #f4f6fb; color: #1e293b;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.35;
+    text-align: left; text-shadow: none; letter-spacing: 0; text-transform: none; font-weight: 400; }
+  .ix-ui h1, .ix-ui h2, .ix-ui h3, .ix-ui p { margin: 0; }
+  .ix-ui > div:first-child { flex: none; }
+  .ix-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .ix-body { position: relative; transition: transform .45s cubic-bezier(.3, .8, .3, 1); }
+  .ix-body.in-left { animation: ix-bleft .3s cubic-bezier(.2, .9, .3, 1) both; }
+  @keyframes ix-bleft { from { transform: translateX(100%); } }
+  .ix-hdr { height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--hc, #4f46e5); color: #fff; font-weight: 700; }
+  .ix-hdr .lg { width: 32px; height: 32px; flex: none; border-radius: 10px; background: rgba(255, 255, 255, .2); display: grid; place-items: center; font-weight: 800; }
+  .ix-hdr .cr { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ix-hdr .cr i { font-style: normal; opacity: .6; margin: 0 5px; }
+  .ix-hdr .ib { width: 34px; height: 34px; flex: none; border-radius: 10px; background: rgba(255, 255, 255, .15); }
+  .ix-pad { padding: 14px 12px; }
+  .ix-hero { border-radius: 16px; padding: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; }
+  .ix-hero h1 { margin-bottom: 4px; font-size: 22px; }
+  .ix-hero p { font-size: 12.5px; opacity: .9; }
+  .ix-ring { width: 70px; height: 70px; border-radius: 50%; flex: none; background: rgba(255, 255, 255, .25); display: grid; place-items: center; }
+  .ix-ring > div { width: 56px; height: 56px; border-radius: 50%; background: #5b3fe0; display: grid; place-items: center; text-align: center;
+    font-weight: 800; font-size: 14px; line-height: 1.1; }
+  .ix-ring small { display: block; font-size: 9px; font-weight: 600; opacity: .85; }
+  .ix-search { margin-top: 12px; padding: 11px 12px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; font-size: 13px; }
+  .ix-h2 { font-size: 15px; font-weight: 700; margin: 16px 0 10px; }
+  .ix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ix-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 2px 10px rgba(15, 23, 42, .07); }
+  .ix-subj { position: relative; overflow: hidden; padding: 14px 10px 10px; display: flex; flex-direction: column; gap: 8px; animation: ix-pop .35s cubic-bezier(.2, 1.4, .4, 1) both; transition: transform .12s; }
+  .ix-subj::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--sc); }
+  .ix-subj .rw { display: flex; align-items: center; gap: 8px; }
+  .ix-subj h3 { font-size: 13px; line-height: 1.2; }
+  .ix-subj .ct { font-size: 11px; color: #64748b; }
+  .ix-badge { width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--sc); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+  .ix-bar { height: 6px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
+  .ix-hit { transform: scale(.95); box-shadow: 0 0 0 3px var(--sc, #4f46e5); }
+  .ix-banner { border-radius: 16px; padding: 16px; color: #fff; background: var(--sc); display: flex; align-items: center; gap: 12px; }
+  .ix-banner .ix-badge { background: rgba(255, 255, 255, .22); width: 50px; height: 50px; font-size: 21px; }
+  .ix-banner h1 { font-size: 20px; }
+  .ix-banner .sub { font-size: 12px; }
+  .ix-banner .ix-bar { background: rgba(255, 255, 255, .3); margin-top: 6px; width: 170px; }
+  .ix-chaps { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+  .ix-chap { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-left: 5px solid var(--sc); animation: ix-fade .3s both; transition: transform .12s, box-shadow .12s; }
+  .ix-chap .n { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    background: #eef2ff; color: var(--sc); border: 2px solid var(--sc); }
+  .ix-chap .t { font-weight: 700; font-size: 13.5px; }
+  .ix-chap .m { font-size: 10.5px; color: #64748b; margin-top: 3px; display: flex; gap: 6px; align-items: center; }
+  .ix-chap .ar { margin-left: auto; color: var(--sc); font-size: 22px; font-weight: 800; }
+  .ix-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+  .ix-tag.new { background: #fde68a; color: #92400e; }
+  .ix-tag.todo { background: #e2e8f0; color: #64748b; }
+
+  /* Fiche (leçon) */
+  .ix-rbar { display: flex; align-items: center; gap: 6px; padding: 7px 8px; background: #fff; border-bottom: 3px solid var(--sc); }
+  .ix-pill { flex: none; border: 1px solid #e2e8f0; background: #f4f6fb; border-radius: 9px; padding: 5px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ix-rbar .tt { flex: 1; min-width: 0; font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ix-les { background: #f7f8fa; color: #101828; padding: 14px 12px; font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .ix-les .kick { font-size: 10.5px; font-weight: 800; color: var(--sc); text-transform: uppercase; letter-spacing: .07em; }
+  .ix-les h1 { font-size: 21px; letter-spacing: -.01em; margin: 2px 0 0; }
+  .ix-tabs { margin: 12px 0 14px; padding: 4px; background: #f2f4f7; border: 1px solid #e4e7ec; border-radius: 12px; overflow: hidden; }
+  .ix-strip { position: relative; display: flex; gap: 4px; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .ix-tab { flex: none; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #667085; white-space: nowrap; transition: background .15s, color .15s, box-shadow .15s; }
+  .ix-tab.on { background: #fff; color: #101828; box-shadow: 0 1px 3px rgba(16, 24, 40, .1), 0 1px 2px rgba(16, 24, 40, .05); }
+  .ix-panel { animation: ix-fade .25s both; }
+  .ix-callout { border: 1px solid rgba(79, 70, 229, .3); border-left: 4px solid #4f46e5; background: #eef2ff; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+  .ix-callout .ct { font-weight: 800; color: #3730a3; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px; }
+  .ix-callout ul { margin: 0; padding-left: 18px; }
+  .ix-callout li + li { margin-top: 5px; }
+  .ix-callout.ex { background: #f2f4f7; border-color: #e4e7ec; border-left-color: #667085; }
+  .ix-callout.ex .ct { color: #344054; }
+  .ix-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-weight: 700; margin: 0 2px; line-height: 1.15; }
+  .ix-frac > i { font-style: normal; padding: 0 3px; }
+  .ix-frac > i + i { border-top: 1.6px solid currentColor; }
+  .ix-big { text-align: center; font-size: 17px; margin: 8px 0 2px; }
+  .ix-voc { width: 100%; border-collapse: collapse; font-size: 12px; background: #fff; border: 1px solid #e4e7ec; border-radius: 12px; overflow: hidden; }
+  .ix-voc th { background: #f2f4f7; text-align: left; padding: 7px 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #344054; }
+  .ix-voc td { padding: 7px 8px; border-top: 1px solid #e4e7ec; vertical-align: top; }
+  .ix-voc td:first-child { font-weight: 700; }
+  .ix-steps { display: flex; flex-direction: column; gap: 8px; }
+  .ix-steps div { background: #fff; border: 1px solid #e4e7ec; border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .ix-steps b { color: #4f46e5; }
+  .ix-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 650;
+    background: #fff; border: 1px solid #d0d5dd; color: #101828; transition: transform .1s, box-shadow .1s; }
+  .ix-btn.pri { background: #4f46e5; color: #fff; border-color: transparent; min-height: 42px; padding: 0 16px; font-size: 13px; }
+  .ix-btn.big { min-height: 40px; font-size: 14px; padding: 0 16px; }
+  .ix-btn .spin { display: inline-block; }
+  .ix-btn.go .spin { animation: ix-spin .5s linear; }
+  .ix-qhead { display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin: 12px 0; background: #fff; border: 1px solid #e4e7ec; border-radius: 12px;
+    font-size: 12px; font-weight: 650; color: #667085; white-space: nowrap; }
+  .ix-qprog { flex: 1; height: 7px; border-radius: 99px; background: #e9ecf1; overflow: hidden; }
+  .ix-qprog > i { display: block; height: 100%; width: var(--p, 0%); background: #4f46e5; border-radius: inherit; transition: width .4s; }
+  .ix-qcard { background: #fff; border: 1px solid #e4e7ec; border-radius: 12px; padding: 14px; box-shadow: 0 1px 3px rgba(16, 24, 40, .08); }
+  .ix-qcard.swap { animation: ix-swap .12s ease-out; }
+  @keyframes ix-swap { from { transform: translateX(30px); opacity: .2; } to { transform: none; opacity: 1; } }
+  .ix-qt { font-size: 15px; font-weight: 650; line-height: 1.4; margin: 0 0 12px !important; }
+  .ix-ch { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 11px; margin-bottom: 8px; border: 1.5px solid #e4e7ec; border-radius: 12px;
+    background: #fff; font-size: 13.5px; transition: transform .12s, background .15s, border-color .15s, color .15s, opacity .2s; }
+  .ix-ch::before { content: attr(data-l); flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 750;
+    background: #f2f4f7; color: #344054; border: 1.5px solid #e4e7ec; }
+  .ix-ch.ok { border-color: #16a34a; background: #ecfdf3; color: #05603a; transform: scale(1.03); box-shadow: 0 0 0 4px rgba(22, 163, 74, .2); }
+  .ix-ch.ok::before { content: "✓"; background: #16a34a; border-color: #16a34a; color: #fff; font-size: 13px; }
+  .ix-qcard.done .ix-ch:not(.ok) { opacity: .5; }
+  .ix-fb { margin-top: 10px; padding: 9px 12px; border: 1px solid #a6f4c5; border-left: 4px solid #16a34a; border-radius: 12px; background: #ecfdf3;
+    font-size: 12px; color: #344054; animation: ix-fade .25s both; }
+  .ix-fb b { display: block; color: #05603a; font-size: 14px; }
+  .ix-fc { perspective: 900px; height: 190px; margin: 4px 0 12px; }
+  .ix-fc .in { position: relative; height: 100%; transition: transform .5s cubic-bezier(.2, .8, .2, 1); transform-style: preserve-3d; }
+  .ix-fc.flip .in { transform: rotateY(180deg); }
+  .ix-fc .f { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px;
+    text-align: center; border: 1.5px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+    -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+  .ix-fc .fr { font-weight: 700; font-size: 17px; }
+  .ix-fc .fr small { font-size: 11px; font-weight: 500; color: #667085; }
+  .ix-fc .bk { transform: rotateY(180deg); background: #eef2ff; border-color: rgba(79, 70, 229, .35); font-size: 16px; }
+  .ix-fc.small { height: 120px; opacity: .65; }
+  .ix-ex-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 750; margin: 0 0 6px; }
+  .ix-ex-title span { font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 99px; background: #eef2ff; color: #3730a3; }
+  .ix-muted { font-size: 12px; color: #667085; margin-bottom: 8px !important; }
+  .ix-ans { display: flex; gap: 8px; align-items: center; }
+  .ix-inp { flex: 1; min-height: 44px; padding: 0 12px; border: 1.5px solid #d0d5dd; border-radius: 12px; background: #fff; font-size: 16px; color: #98a2b3;
+    display: flex; align-items: center; transition: border-color .15s, box-shadow .15s, background .15s; }
+  .ix-inp.foc { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, .35); color: #101828; font-weight: 600; }
+  .ix-inp.ok { border-color: #16a34a; background: #ecfdf3; color: #05603a; box-shadow: 0 0 0 4px rgba(22, 163, 74, .2); font-weight: 800; }
+  .ix-car { width: 2px; height: 20px; margin-left: 1px; background: #4f46e5; animation: ix-blink .8s steps(1) infinite; }
+  .ix-inp.ok .ix-car { display: none; }
+  @keyframes ix-blink { 50% { opacity: 0; } }
+
+  /* Animations réduites (réglage « réduire les animations » du téléphone) */
+  #ix.ix-rm .ix-txt, #ix.ix-rm .ix-txt .w, #ix.ix-rm .ix-phone, #ix.ix-rm .ix-subj, #ix.ix-rm .ix-chap { animation: ix-soft .35s ease both !important; }
+  #ix.ix-rm .ix-txt .w::before, #ix.ix-rm .ix-txt .w::after, #ix.ix-rm .ix-conf, #ix.ix-rm .ix-rays, #ix.ix-rm .ix-deco i { display: none; }
+  #ix.ix-rm .ix-shake, #ix.ix-rm .ix-rainbow, #ix.ix-rm .ix-play::after { animation: none !important; }
+  #ix.ix-rm .ix-txt.ix-out { animation: ix-soft-out .15s ease forwards !important; }
+  @keyframes ix-soft { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes ix-soft-out { to { opacity: 0; } }
+
+  /* Barre du bas : 3 boutons sur petit écran */
+  @media (max-width: 400px) { .foot-btn { padding: 9px 11px; gap: 6px; } }
+</style>
 </head>
 <body>
+
+<!-- ===== Intro animée (première visite) : voir le script « Intro animée » en bas de page ===== -->
+<div id="ix" role="dialog" aria-modal="true" aria-label="Présentation du site de révisions">
+  <div class="ix-bg"></div>
+  <div class="ix-deco" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="ix-stage" id="ixStage">
+    <div class="ix-welcome" id="ixWelcome">
+      <div class="ix-wlogo">3e</div>
+      <div class="ix-wtitle">RÉVISIONS 3<sup>e</sup></div>
+      <p class="ix-wsub">Cours, flashcards, QCM et exercices pour réviser le brevet.</p>
+      <button type="button" class="ix-play" id="ixPlay">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.2v15.6c0 .8.9 1.3 1.6.9l12.2-7.8c.6-.4.6-1.3 0-1.7L8.6 3.3C7.9 2.9 7 3.4 7 4.2z"/></svg>
+        Découvrir
+      </button>
+      <p class="ix-wnote">20 secondes · avec le son</p>
+    </div>
+  </div>
+  <div class="ix-flash" aria-hidden="true"></div>
+  <div class="ix-prog" aria-hidden="true"></div>
+  <div class="ix-top">
+    <button type="button" class="ix-mute" id="ixMute"></button>
+    <button type="button" class="ix-skip" id="ixSkip">Passer ›</button>
+  </div>
+</div>
 
 <header class="top">
   <a class="home-btn" href="#/" title="Accueil">
@@ -252,6 +571,10 @@
   <button class="foot-btn" id="shareBtn" title="Envoyer le lien du site">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
     Partager
+  </button>
+  <button class="foot-btn" id="demoBtn" title="Revoir la démo" aria-label="Revoir la démo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+    Démo
   </button>
 </footer>
 <div class="share-menu" id="shareMenu" role="dialog" aria-label="Partager le site">
@@ -673,6 +996,485 @@ route();
       navigator.serviceWorker.register('sw.js').catch(function () {});
     });
   }
+</script>
+<script>
+/* =====================================================================
+   INTRO ANIMÉE — « pub » de 20 s affichée à la première visite.
+   - Mémorisée dans le navigateur (clé revisions3e-intro) ; ?intro=1 la force.
+   - Bouton « Démo » en bas du site pour la revoir.
+   - Écrans reconstitués à partir de SUBJECTS et de la fiche Thalès.
+   - Sons générés par le navigateur (Web Audio), aucun fichier externe.
+   ===================================================================== */
+(function () {
+  var html = document.documentElement, ix = document.getElementById('ix');
+  if (!ix) return;
+  var KEY = 'revisions3e-intro', SKEY = 'revisions3e-intro-son';
+  var stage = document.getElementById('ixStage'), welcome = document.getElementById('ixWelcome');
+  var bgEl = ix.querySelector('.ix-bg'), flashEl = ix.querySelector('.ix-flash'), progEl = ix.querySelector('.ix-prog');
+  var muteBtn = document.getElementById('ixMute'), skipBtn = document.getElementById('ixSkip');
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) ix.classList.add('ix-rm');
+
+  /* ---------- Minuteries (toutes annulées par « Passer ») ---------- */
+  var T = [], sceneEnd = 0, leaving = null;
+  function at(ms, fn) { T.push(setTimeout(function () { try { fn(); } catch (e) { console.error(e); } }, Math.max(0, ms))); }
+  function clearAll() { T.forEach(clearTimeout); T = []; }
+  function el(tag, cls, inner) { var e = document.createElement(tag); if (cls) e.className = cls; if (inner != null) e.innerHTML = inner; return e; }
+
+  /* ---------- Sons (Web Audio) ---------- */
+  var AC = null, master = null, NB = null, muted = false;
+  try { muted = localStorage.getItem(SKEY) === '0'; } catch (e) {}
+  function ac() {
+    if (!AC) {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      try { AC = new C(); } catch (e) { return null; }
+      master = AC.createGain(); master.gain.value = muted ? 0 : .9;
+      var comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+    }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  }
+  function noise() {
+    if (!NB) { NB = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); var d = NB.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    return NB;
+  }
+  function env(g, t, a, v, dur) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + dur); }
+  function tone(f, type, dur, vol, delay, f2) {
+    var a = ac(); if (!a || muted) return;
+    var t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    env(g, t, .005, vol, dur); o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .05);
+  }
+  function hiss(dur, vol, type, f1, f2, q, delay) {
+    var a = ac(); if (!a || muted) return;
+    var t = a.currentTime + (delay || 0), s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = noise(); fl.type = type; fl.Q.value = q || 1; fl.frequency.setValueAtTime(f1, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    env(g, t, Math.max(.004, dur * .3), vol, dur); s.connect(fl); fl.connect(g); g.connect(master); s.start(t); s.stop(t + dur + .05);
+  }
+  var SFX = {
+    whoosh: function () { hiss(.38, .55, 'bandpass', 300, 3800, 1.3); },
+    swoosh: function () { hiss(.24, .4, 'bandpass', 2800, 500, 1.5); },
+    click: function () { tone(1500, 'square', .035, .1); hiss(.03, .25, 'highpass', 3000, null, .7); },
+    key: function () { tone(900 + Math.random() * 300, 'square', .025, .07); hiss(.025, .18, 'highpass', 4000); },
+    boom: function () { tone(160, 'sine', .5, .9, 0, 38); hiss(.22, .5, 'lowpass', 1400, 200, .8); },
+    glitch: function () { for (var i = 0; i < 6; i++) tone(80 + Math.random() * 900, 'square', .035, .1, i * .045); },
+    ding: function () { tone(1318.5, 'sine', .9, .32); tone(2637, 'sine', .5, .08); tone(1760, 'sine', 1.1, .32, .11); tone(3520, 'sine', .5, .06, .11); },
+    pop: function (i) { tone(420 + (i || 0) * 70, 'sine', .09, .18, 0, 900 + (i || 0) * 90); },
+    tick: function (i) { tone(700 + i * 90, 'triangle', .05, .14); },
+    win: function () {
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, 'triangle', .4, .26, i * .08); tone(f * 2, 'sine', .3, .05, i * .08); });
+      hiss(.9, .22, 'highpass', 6000, null, .5, .3);
+    }
+  };
+  var ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  var ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="m16 9 5 6M21 9l-5 6"/></svg>';
+  function renderMute() {
+    muteBtn.innerHTML = muted ? ICON_OFF : ICON_ON;
+    muteBtn.setAttribute('aria-label', muted ? 'Remettre le son' : 'Couper le son');
+    muteBtn.title = muted ? 'Remettre le son' : 'Couper le son';
+  }
+  muteBtn.addEventListener('click', function () {
+    muted = !muted;
+    try { localStorage.setItem(SKEY, muted ? '0' : '1'); } catch (e) {}
+    if (master) master.gain.value = muted ? 0 : .9;
+    if (!muted) { ac(); SFX.pop(); }
+    renderMute();
+  });
+
+  /* ---------- Données réelles du site ---------- */
+  var SUBJ = (typeof SUBJECTS !== 'undefined' && SUBJECTS) || [];
+  var NB_CHAP = SUBJ.reduce(function (n, s) { return n + s.chapters.length; }, 0);
+  var MATHS = SUBJ.filter(function (s) { return s.id === 'maths'; })[0] || SUBJ[0] || { name: 'Mathématiques', icon: 'π', color: '#2563eb', chapters: [] };
+  var THALES = MATHS.chapters.filter(function (c) { return c.id === 'theoreme-thales'; })[0] || { title: 'Le théorème de Thalès' };
+  var TABS = ['📖 Le théorème', '🧮 Calculer &amp; rédiger', '🔺 Triangles égaux', '🧠 Notions clés', '🃏 Flashcards', '🎯 QCM', '✍️ Écrire l\'égalité', '📏 Calculer une longueur', '✔️ Vrai / Faux'];
+  var Q_MAIN = { q: 'Le théorème de Thalès permet surtout de :', c: ['calculer des angles', 'calculer des longueurs', 'calculer des aires', 'prouver qu\'un triangle est rectangle'], ok: 1,
+    ex: 'Il donne une égalité de rapports de longueurs : on calcule la longueur manquante.' };
+  var Q_ROLL = [
+    { q: 'Dans une configuration de Thalès, les longueurs des triangles AMN et ABC sont :', c: ['égales', 'proportionnelles', 'toujours doublées', 'sans rapport entre elles'] },
+    { q: 'Dans la configuration « papillon », le point A est :', c: ['le milieu de [BC]', 'sur la droite (MN)', 'entre M et B (et entre N et C)', 'à l\'extérieur des deux triangles'] },
+    { q: 'Quelle condition sur (MN) et (BC) est indispensable ?', c: ['elles sont perpendiculaires', 'elles sont parallèles', 'elles sont sécantes en A', 'elles ont la même longueur'] },
+    { q: 'On ne peut PAS appliquer Thalès si :', c: ['M est entre A et B', '(MN) et (BC) ne sont pas parallèles', 'A est entre M et B', 'le triangle n\'est pas rectangle'] },
+    { q: 'Dans le théorème, les points B et M doivent être :', c: ['sur deux droites différentes', 'confondus avec A', 'sur la même droite (d), distincts de A', 'sur la droite (BC)'] },
+    { q: 'Pour appliquer le théorème de Thalès, il faut :', c: ['un triangle rectangle', 'deux droites perpendiculaires', 'deux droites sécantes coupées par deux droites parallèles', 'trois points alignés seulement'] },
+    { q: 'Que veut dire le symbole // ?', c: ['est perpendiculaire à', 'est égal à', 'est parallèle à', 'est sécante à'] }
+  ];
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function frac(a, b) { return '<span class="ix-frac"><i>' + a + '</i><i>' + b + '</i></span>'; }
+  function fmtDate(d) { try { return new Date(d + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } }
+  function isNewChap(c) { return c.added && (Date.now() - new Date(c.added + 'T00:00:00')) / 86400000 <= 14; }
+
+  /* ---------- Téléphone, caméra et doigt ---------- */
+  function phone(S, anim) {
+    var ph = el('div', 'ix-phone ' + (anim || '')), scr = el('div', 'ix-scr'), cam = el('div', 'ix-cam'), ui = el('div', 'ix-ui');
+    ph.appendChild(scr); scr.appendChild(cam); cam.appendChild(ui); S.appendChild(ph);
+    var k = scr.clientWidth / 360, H = scr.clientHeight / k;
+    ui.style.transform = 'scale(' + k + ')'; ui.style.height = H + 'px'; ui.style.display = 'flex'; ui.style.flexDirection = 'column';
+    var top = el('div'), view = el('div', 'ix-view'), body = el('div', 'ix-body');
+    ui.appendChild(top); ui.appendChild(view); view.appendChild(body);
+    return { S: S, ph: ph, scr: scr, cam: cam, ui: ui, top: top, view: view, body: body, k: k, t: { x: 0, y: 0, s: 1 } };
+  }
+  // Position d'un élément dans l'écran reconstitué (unités de base 360 px), défilements compris
+  function posIn(e, anc) {
+    var x = 0, y = 0, n = e;
+    while (n && n !== anc) { x += n.offsetLeft + (n._tx || 0); y += n.offsetTop + (n._ty || 0); n = n.offsetParent; }
+    return { x: x, y: y, w: e.offsetWidth, h: e.offsetHeight };
+  }
+  function where(P, e, fx, fy) {
+    var p = posIn(e, P.ui), ux = (p.x + p.w * (fx == null ? .5 : fx)) * P.k, uy = (p.y + p.h * (fy == null ? .5 : fy)) * P.k;
+    return { x: P.ph.offsetLeft + P.scr.offsetLeft + P.t.x + P.t.s * ux, y: P.ph.offsetTop + P.scr.offsetTop + P.t.y + P.t.s * uy };
+  }
+  function setCam(P, now) {
+    P.cam.style.transition = now ? 'none' : '';
+    P.cam.style.transformOrigin = '0 0';
+    P.cam.style.transform = 'translate(' + P.t.x + 'px,' + P.t.y + 'px) scale(' + P.t.s + ')';
+    if (now) { P.cam.offsetWidth; P.cam.style.transition = ''; }
+  }
+  function camTo(P, e, s, fy, now, left) {
+    var p = posIn(e, P.ui), W = P.scr.clientWidth, H = P.scr.clientHeight;
+    var tx = left ? 0 : W / 2 - s * (p.x + p.w / 2) * P.k, ty = H * (fy == null ? .5 : fy) - s * (p.y + p.h / 2) * P.k;
+    P.t = { x: Math.min(0, Math.max(W - s * W, tx)), y: Math.min(0, Math.max(H - s * H, ty)), s: s };
+    setCam(P, now);
+  }
+  function camReset(P, now) { P.t = { x: 0, y: 0, s: 1 }; setCam(P, now); }
+  function scrollTo(P, y, now) {
+    P.body._ty = -y;
+    P.body.style.transition = now ? 'none' : '';
+    P.body.style.transform = 'translateY(' + (-y) + 'px)';
+    if (now) { P.body.offsetWidth; P.body.style.transition = ''; }
+  }
+  function scrollToEl(P, e, gap, now) { P.body._ty = 0; scrollTo(P, Math.max(0, posIn(e, P.body).y - (gap || 0)), now); }
+  function finger(S) {
+    var f = el('div', 'ix-finger', '<span>👆</span>');
+    S.appendChild(f);
+    f.style.transition = 'none';
+    f.style.transform = 'translate(' + (S.clientWidth * .78) + 'px,' + (S.clientHeight * 1.05) + 'px)';
+    f.offsetWidth; f.style.transition = '';
+    return f;
+  }
+  // Le doigt rejoint la cible (300 ms) puis tape
+  function touch(P, f, e, o) {
+    o = o || {};
+    var p = where(P, e, o.fx, o.fy);
+    f.classList.add('show');
+    f.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
+    at(300, function () {
+      f.classList.add('tap');
+      var r = el('div', 'ix-ripple'); r.style.left = p.x + 'px'; r.style.top = p.y + 'px'; P.S.appendChild(r);
+      SFX.click();
+      if (o.hit) o.hit();
+      at(150, function () { f.classList.remove('tap'); });
+      at(600, function () { r.remove(); });
+    });
+  }
+
+  /* ---------- Textes géants ---------- */
+  function say(S, text, anim, o) {
+    o = o || {};
+    var t = el('div', 'ix-txt ix-a-' + anim + (o.mid ? ' mid' : '') + (o.dark ? ' dark' : ''));
+    text.split(' ').forEach(function (w, i) {
+      var s = el('span', 'w'); s.textContent = w; s.setAttribute('data-t', w);
+      s.style.animationDelay = (i * (o.stag || 80)) + 'ms';
+      t.appendChild(s);
+    });
+    if (o.sub) t.appendChild(el('span', 's', esc(o.sub)));
+    S.appendChild(t);
+    // Réduit la taille si un mot dépasse la largeur de l'écran
+    var max = t.clientWidth * .97, widest = 0;
+    [].forEach.call(t.querySelectorAll('.w'), function (w) { widest = Math.max(widest, w.offsetWidth); });
+    if (widest > max) t.style.fontSize = (parseFloat(getComputedStyle(t).fontSize) * max / widest) + 'px';
+    var until = o.until != null ? o.until : sceneEnd - performance.now() - 170;
+    if (until > 0) at(until, function () { t.classList.add('ix-out'); });
+    return t;
+  }
+  function shake() { stage.classList.remove('ix-shake'); stage.offsetWidth; stage.classList.add('ix-shake'); }
+
+  /* ---------- Écrans du site ---------- */
+  function hdr(color, crumbs) {
+    return '<div class="ix-hdr" style="--hc:' + color + '"><span class="lg">3e</span><span class="cr">' + crumbs + '</span><span class="ib"></span><span class="ib"></span></div>';
+  }
+  function homeUI(P) {
+    P.top.innerHTML = hdr('#4f46e5', 'Révisions');
+    P.body.innerHTML =
+      '<div class="ix-pad">' +
+        '<div class="ix-hero"><div><h1>Bonjour !</h1><p>Choisis une matière pour réviser. ' + NB_CHAP + ' chapitre' + (NB_CHAP > 1 ? 's' : '') + ' restant' + (NB_CHAP > 1 ? 's' : '') + '.</p></div>' +
+        '<div class="ix-ring"><div>0/' + NB_CHAP + '<small>terminés</small></div></div></div>' +
+        '<div class="ix-search">🔍 Rechercher un chapitre…</div>' +
+        '<div class="ix-h2">Matières</div>' +
+        '<div class="ix-grid">' + SUBJ.map(function (s, i) {
+          var n = s.chapters.length;
+          return '<div class="ix-card ix-subj" data-id="' + esc(s.id) + '" style="--sc:' + s.color + ';animation-delay:' + (i * 60) + 'ms">' +
+            '<div class="rw"><span class="ix-badge">' + esc(s.icon) + '</span><div><h3>' + esc(s.name) + '</h3><span class="ct">' + n + ' chapitre' + (n > 1 ? 's' : '') + '</span></div></div>' +
+            '<div class="ix-bar"></div><span class="ct">0/' + n + ' terminé</span></div>';
+        }).join('') + '</div>' +
+      '</div>';
+  }
+  function subjectUI(P, s) {
+    P.top.innerHTML = hdr(s.color, esc(s.name));
+    var n = s.chapters.length;
+    P.body.innerHTML =
+      '<div class="ix-pad">' +
+        '<div class="ix-banner" style="--sc:' + s.color + '"><span class="ix-badge">' + esc(s.icon) + '</span><div><h1>' + esc(s.name) + '</h1>' +
+        '<div class="sub">0/' + n + ' chapitre' + (n > 1 ? 's' : '') + ' terminé</div><div class="ix-bar"></div></div></div>' +
+        '<div class="ix-chaps">' + s.chapters.map(function (c, i) {
+          return '<div class="ix-card ix-chap" data-id="' + esc(c.id) + '" style="--sc:' + s.color + ';animation-delay:' + (80 + i * 60) + 'ms"><span class="n">' + (i + 1) + '</span>' +
+            '<span><span class="t">' + esc(c.title) + '</span><span class="m">' + (isNewChap(c) ? '<span class="ix-tag new">Nouveau</span>' : '<span class="ix-tag todo">À faire</span>') +
+            '<span>Ajouté le ' + fmtDate(c.added) + '</span></span></span><span class="ar">›</span></div>';
+        }).join('') + '</div>' +
+      '</div>';
+  }
+  function panelHTML(name) {
+    switch (name) {
+      case 0: return '<div class="ix-callout"><div class="ct">📌 L\'essentiel en 4 points</div><ul>' +
+        '<li>Il faut <b>2 droites sécantes</b> en un point A, coupées par <b>2 droites parallèles</b>.</li>' +
+        '<li>Alors les côtés des deux triangles sont <b>proportionnels</b> :<div class="ix-big">' + frac('AM', 'AB') + ' = ' + frac('AN', 'AC') + ' = ' + frac('MN', 'BC') + '</div></li>' +
+        '<li>Thalès sert à <b>calculer des longueurs</b> (avec un produit en croix).</li></ul></div>';
+      case 1: return '<div class="ix-steps"><div><b>On sait que</b> les droites (BM) et (CN) sont sécantes en A et que (MN) // (BC).</div>' +
+        '<div><b>Or</b>, d\'après le théorème de Thalès :<div class="ix-big">' + frac('AM', 'AB') + ' = ' + frac('AN', 'AC') + ' = ' + frac('MN', 'BC') + '</div></div>' +
+        '<div><b>Donc</b> on calcule la longueur avec un produit en croix.</div></div>';
+      case 3: return '<table class="ix-voc"><tr><th>Mot</th><th>Ce que ça veut dire</th></tr>' +
+        '<tr><td>Droites sécantes</td><td>Elles se coupent en un seul point.</td></tr>' +
+        '<tr><td>Droites parallèles</td><td>Elles ne se coupent jamais. Symbole : //</td></tr>' +
+        '<tr><td>Produit en croix</td><td>Si ' + frac('a', 'b') + ' = ' + frac('c', 'd') + ' alors a × d = b × c.</td></tr>' +
+        '<tr><td>Papillon</td><td>Configuration où A est entre les deux triangles.</td></tr></table>';
+      case 4: return '<div class="ix-fc" id="ixFc"><div class="in"><div class="f fr">À quoi sert le théorème de Thalès ?<small>Toucher pour retourner</small></div>' +
+        '<div class="f bk"><span>À <b>calculer des longueurs</b>.</span></div></div></div>' +
+        '<div class="ix-fc small"><div class="in"><div class="f fr">Produit en croix<small>Toucher pour retourner</small></div></div></div>';
+      case 5: return '<div class="ix-btn" id="ixNew"><span class="spin">🔄</span> Nouveau quiz</div>' +
+        '<div class="ix-qhead" id="ixQh"><span class="c">Question 3 / 15</span><span class="ix-qprog"><i style="--p:13%"></i></span><span class="s">Score : 2</span></div>' +
+        '<div class="ix-qcard" id="ixQc">' + qcardHTML(Q_MAIN) + '</div>';
+      case 6: return '<div class="ix-ex-title"><span>Exercice 1</span> Compléter les rapports</div>' +
+        '<p class="ix-muted">Trouve le nombre x pour que les deux rapports soient égaux (produit en croix). Écris ta réponse avec une virgule.</p>' +
+        '<div class="ix-btn">🔄 Nouvelle série</div>' +
+        '<div class="ix-qhead"><span>Question 1 / 10</span><span class="ix-qprog"><i style="--p:0%"></i></span><span></span></div>' +
+        '<div class="ix-qcard" id="ixQc"><p class="ix-qt">Trouve x : &nbsp;' + frac('3', '4') + ' = ' + frac('x', '10') + '</p>' +
+        '<div class="ix-ans"><div class="ix-inp" id="ixInp">x = …</div><div class="ix-btn pri" id="ixOk">Valider</div></div><div id="ixFb"></div></div>';
+    }
+    return '<div class="ix-callout ex"><div class="ct">💡 Exemple</div>…</div>';
+  }
+  function qcardHTML(q) {
+    return '<p class="ix-qt">' + esc(q.q) + '</p>' + q.c.map(function (c, i) {
+      return '<div class="ix-ch" data-l="' + 'ABCD'[i] + '">' + esc(c) + '</div>';
+    }).join('') + '<div class="ix-fbw"></div>';
+  }
+  function lessonUI(P, tab, withTitle) {
+    var s = MATHS;
+    P.top.innerHTML = hdr(s.color, esc(s.name) + '<i>›</i>' + esc(THALES.title)) +
+      '<div class="ix-rbar" style="--sc:' + s.color + '"><span class="ix-pill">‹</span><span class="tt">' + esc(THALES.title) + '</span><span class="ix-pill">○</span><span class="ix-pill">›</span></div>';
+    P.body.innerHTML = '<div class="ix-les" style="--sc:' + s.color + '">' +
+      (withTitle ? '<div class="kick">Mathématiques 3e</div><h1>' + esc(THALES.title) + '</h1>' : '') +
+      '<div class="ix-tabs"><div class="ix-strip">' + TABS.map(function (t, i) { return '<span class="ix-tab' + (i === tab ? ' on' : '') + '">' + t + '</span>'; }).join('') + '</div></div>' +
+      '<div class="ix-panel">' + panelHTML(tab) + '</div></div>';
+    var L = { P: P, box: P.body.querySelector('.ix-tabs'), strip: P.body.querySelector('.ix-strip'), panel: P.body.querySelector('.ix-panel') };
+    L.tabs = [].slice.call(L.strip.children);
+    stripFor(L, tab, true);
+    return L;
+  }
+  function stripFor(L, i, now) {
+    var view = L.box.clientWidth - 8, max = Math.max(0, L.strip.scrollWidth - view);
+    var off = Math.min(max, Math.max(0, L.tabs[i].offsetLeft - 28));
+    L.strip._tx = -off;
+    L.strip.style.transition = now ? 'none' : '';
+    L.strip.style.transform = 'translateX(' + (-off) + 'px)';
+    if (now) { L.strip.offsetWidth; L.strip.style.transition = ''; }
+  }
+  function setTab(L, i) {
+    L.tabs.forEach(function (t, k) { t.classList.toggle('on', k === i); });
+    var p = el('div', 'ix-panel', panelHTML(i));
+    L.panel.replaceWith(p); L.panel = p;
+  }
+
+  /* ---------- Les 10 scènes ---------- */
+  var SCENES = [
+    { d: 1600, bg: 'linear-gradient(150deg,#7c3aed,#ec4899)', run: function (S) {
+      SFX.whoosh(); say(S, 'LE BREVET ?', 'zoom', { mid: 1, stag: 140 });
+    } },
+    { d: 1600, bg: 'linear-gradient(150deg,#fde047,#fb923c)', run: function (S) {
+      SFX.boom(); SFX.glitch(); say(S, 'FACILE.', 'glitch', { mid: 1, dark: 1 }); shake();
+    } },
+    { d: 2200, bg: 'linear-gradient(160deg,#2563eb,#06b6d4)', run: function (S) {
+      SFX.whoosh();
+      say(S, SUBJ.length + ' MATIÈRES', 'bounce', { sub: NB_CHAP + ' fiches de révision, toujours à jour' });
+      var P = phone(S, 'ix-in-up'); homeUI(P);
+      [].forEach.call(P.body.querySelectorAll('.ix-subj'), function (c, i) { at(250 + i * 60, function () { SFX.pop(i); }); });
+      at(750, function () { scrollToEl(P, P.body.querySelector('.ix-h2'), 4); });
+    } },
+    { d: 2000, bg: 'linear-gradient(160deg,#f97316,#ef4444)', run: function (S) {
+      SFX.swoosh(); say(S, 'CHOISIS.', 'slam');
+      var P = phone(S, 'ix-in-zoom'); homeUI(P);
+      [].forEach.call(P.body.querySelectorAll('.ix-subj'), function (c) { c.style.animation = 'none'; });
+      scrollToEl(P, P.body.querySelector('.ix-h2'), 4, true);
+      var f = finger(S), card = P.body.querySelector('.ix-subj[data-id="' + MATHS.id + '"]') || P.body.querySelector('.ix-subj');
+      at(250, function () { touch(P, f, card, { hit: function () { card.classList.add('ix-hit'); } }); });
+      at(820, function () {
+        SFX.swoosh(); subjectUI(P, MATHS); scrollTo(P, 0, true);
+        P.body.classList.remove('in-left'); P.body.offsetWidth; P.body.classList.add('in-left');
+      });
+      at(1180, function () {
+        var row = P.body.querySelector('.ix-chap[data-id="theoreme-thales"]') || P.body.querySelector('.ix-chap:last-child');
+        if (row) touch(P, f, row, { fx: .45, hit: function () { row.classList.add('ix-hit'); } });
+      });
+    } },
+    { d: 2200, bg: 'linear-gradient(160deg,#16a34a,#84cc16)', run: function (S) {
+      SFX.whoosh();
+      say(S, 'COURS + QUIZ', 'zoom', { sub: 'Chaque fiche est rangée en onglets' });
+      var P = phone(S, 'ix-in-left'), L = lessonUI(P, 0, true), f = finger(S);
+      at(380, function () { camTo(P, L.box, 1.2, .3, false, true); });
+      [[3, 860], [4, 1260], [5, 1660]].forEach(function (x, k) {
+        var i = x[0], tap = x[1];
+        at(tap - 300, function () {
+          stripFor(L, i);
+          at(10, function () { touch(P, f, L.tabs[i], { hit: function () { setTab(L, i); } }); });
+        });
+      });
+    } },
+    { d: 1600, bg: 'linear-gradient(160deg,#db2777,#9333ea)', run: function (S) {
+      say(S, 'FLASHCARDS', 'bounce', { sub: 'Touche la carte, elle se retourne' });
+      var P = phone(S, 'ix-in-tilt'), L = lessonUI(P, 4, false), fc = P.body.querySelector('#ixFc'), f = finger(S);
+      camTo(P, fc, 1.22, .42, true);
+      at(380, function () { touch(P, f, fc, { fy: .62, hit: function () { fc.classList.add('flip'); SFX.swoosh(); } }); });
+    } },
+    { d: 2400, bg: 'linear-gradient(160deg,#0f172a,#1e40af)', run: function (S) {
+      SFX.whoosh();
+      say(S, 'TESTE-TOI !', 'zoom', { until: 760 });
+      var P = phone(S, 'ix-in-zoom'), L = lessonUI(P, 5, false), f = finger(S);
+      var qc = P.body.querySelector('#ixQc'), qh = P.body.querySelector('#ixQh'), good = qc.querySelectorAll('.ix-ch')[Q_MAIN.ok];
+      scrollToEl(P, qh, 6, true);
+      camTo(P, qc, 1.12, .5, true);
+      at(380, function () {
+        touch(P, f, good, { fx: .82, hit: function () {
+          good.classList.add('ok'); qc.classList.add('done');
+          qc.querySelector('.ix-fbw').outerHTML = '<div class="ix-fb"><b>✓ Bonne réponse !</b>' + esc(Q_MAIN.ex) + '</div>';
+          qh.querySelector('.s').textContent = 'Score : 3';
+          qh.querySelector('i').style.setProperty('--p', '20%');
+          SFX.ding();
+        } });
+      });
+      at(820, function () { say(S, 'BONNE RÉPONSE !', 'bounce'); });
+      at(1250, function () { f.classList.remove('show'); camTo(P, qc, 1.12, .38); });
+    } },
+    { d: 1800, bg: 'linear-gradient(160deg,#0d9488,#22d3ee)', run: function (S) {
+      say(S, '100+ QUESTIONS', 'slam', { sub: '15 tirées au hasard à chaque quiz' });
+      var P = phone(S, 'ix-in-up'), L = lessonUI(P, 5, false), f = finger(S);
+      var btn = P.body.querySelector('#ixNew'), qc = P.body.querySelector('#ixQc'), qh = P.body.querySelector('#ixQh');
+      qc.querySelectorAll('.ix-ch')[Q_MAIN.ok].classList.add('ok'); qc.classList.add('done');
+      scrollToEl(P, btn, 8, true);
+      at(200, function () {
+        touch(P, f, btn, { hit: function () {
+          btn.classList.add('go'); SFX.whoosh();
+          qh.querySelector('.c').textContent = 'Question 1 / 15'; qh.querySelector('.s').textContent = '';
+          qh.querySelector('i').style.setProperty('--p', '0%');
+          Q_ROLL.forEach(function (q, i) {
+            at(90 + i * 110, function () {
+              qc.className = 'ix-qcard'; qc.innerHTML = qcardHTML(q);
+              qc.offsetWidth; qc.classList.add('swap'); SFX.tick(i);
+            });
+          });
+        } });
+      });
+      at(1000, function () { f.classList.remove('show'); });
+    } },
+    { d: 2200, bg: 'linear-gradient(160deg,#fb7185,#e11d48)', run: function (S) {
+      say(S, 'À TOI D’ÉCRIRE !', 'bounce', { sub: 'Des exercices à remplir, corrigés' });
+      var P = phone(S, 'ix-in-left'), L = lessonUI(P, 6, false), f = finger(S);
+      var qc = P.body.querySelector('#ixQc'), inp = P.body.querySelector('#ixInp'), ok = P.body.querySelector('#ixOk');
+      scrollToEl(P, P.body.querySelector('.ix-ex-title'), 6, true);
+      camTo(P, qc, 1.18, .45, true);
+      at(220, function () { touch(P, f, inp, { fx: .75, hit: function () { inp.classList.add('foc'); inp.innerHTML = '<span class="ix-car"></span>'; } }); });
+      var typed = '';
+      ['7', ',', '5'].forEach(function (ch, i) {
+        at(700 + i * 140, function () { typed += ch; inp.innerHTML = 'x = ' + typed + '<span class="ix-car"></span>'; SFX.key(); });
+      });
+      at(1060, function () {
+        touch(P, f, ok, { hit: function () {
+          inp.classList.remove('foc'); inp.classList.add('ok'); inp.textContent = '7,5';
+          P.body.querySelector('#ixFb').outerHTML = '<div class="ix-fb"><b>✓ Bonne réponse !</b>Produit en croix : x = 3 × 10 ÷ 4 = <b style="display:inline;font-size:inherit">7,5</b>.</div>';
+          SFX.ding();
+        } });
+      });
+      at(1650, function () { f.classList.remove('show'); });
+    } },
+    { d: 2200, bg: 'rainbow', run: function (S) {
+      SFX.win(); shake();
+      S.appendChild(el('div', 'ix-rays'));
+      var colors = ['#fff', '#fde047', '#22d3ee', '#f472b6', '#a3e635', '#fb923c', '#818cf8'];
+      for (var i = 0; i < 46; i++) {
+        var c = el('i', 'ix-conf');
+        c.style.left = (Math.random() * 100) + '%';
+        c.style.background = colors[i % colors.length];
+        c.style.setProperty('--x', ((Math.random() - .5) * 160) + 'px');
+        c.style.setProperty('--r', ((Math.random() > .5 ? 1 : -1) * (360 + Math.random() * 540)) + 'deg');
+        c.style.setProperty('--d', (1.2 + Math.random() * .9) + 's');
+        c.style.setProperty('--w', (Math.random() * .35) + 's');
+        S.appendChild(c);
+      }
+      say(S, 'C’EST PARTI !', 'slam', { mid: 1, until: 2000 });
+      S.appendChild(el('div', 'ix-final-logo', '<b>3e</b> Révisions 3e'));
+      at(1550, function () { leave(false); });
+    } }
+  ];
+
+  /* ---------- Déroulé ---------- */
+  function buildProg() {
+    progEl.innerHTML = SCENES.map(function () { return '<i><b></b></i>'; }).join('');
+  }
+  function progTo(i, d) {
+    [].forEach.call(progEl.querySelectorAll('b'), function (b, k) {
+      b.style.transition = 'none';
+      b.style.width = k < i ? '100%' : '0';
+      if (k === i) { b.offsetWidth; b.style.transition = 'width ' + d + 'ms linear'; b.style.width = '100%'; }
+    });
+  }
+  function flash() { flashEl.classList.remove('on'); flashEl.offsetWidth; flashEl.classList.add('on'); }
+  function runScene(sc, i) {
+    stage.innerHTML = '';
+    var S = el('div', 'ix-scene'); stage.appendChild(S);
+    if (sc.bg === 'rainbow') { bgEl.style.background = ''; bgEl.classList.add('ix-rainbow'); }
+    else { bgEl.classList.remove('ix-rainbow'); bgEl.style.background = sc.bg; }
+    flash(); progTo(i, sc.d);
+    sceneEnd = performance.now() + sc.d;
+    sc.run(S, sc.d);
+  }
+  function play() {
+    clearAll(); ac();
+    ix.classList.add('ix-playing');
+    buildProg();
+    var t = 0;
+    SCENES.forEach(function (sc, i) { at(t, function () { runScene(sc, i); }); t += sc.d; });
+  }
+  function resetLook() {
+    bgEl.classList.remove('ix-rainbow'); bgEl.style.background = '';
+    stage.classList.remove('ix-shake'); progEl.innerHTML = '';
+    ix.classList.remove('ix-playing', 'ix-leave', 'fast');
+  }
+  function open(direct) {
+    clearAll(); clearTimeout(leaving);
+    resetLook();
+    html.classList.add('ix-on');
+    stage.innerHTML = '';
+    if (direct) { play(); skipBtn.focus({ preventScroll: true }); }
+    else { stage.appendChild(welcome); document.getElementById('ixPlay').focus({ preventScroll: true }); }
+  }
+  function leave(fast) {
+    clearAll();
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    ix.classList.add('ix-leave'); if (fast) ix.classList.add('fast');
+    clearTimeout(leaving);
+    leaving = setTimeout(function () {
+      html.classList.remove('ix-on');
+      resetLook(); stage.innerHTML = '';
+      if (AC && AC.state === 'running') AC.suspend();
+    }, fast ? 320 : 650);
+  }
+
+  document.getElementById('ixPlay').addEventListener('click', play);
+  skipBtn.addEventListener('click', function () { leave(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && html.classList.contains('ix-on')) leave(true); });
+  var demo = document.getElementById('demoBtn');
+  if (demo) demo.addEventListener('click', function () { open(true); });
+  renderMute();
+  if (html.classList.contains('ix-on')) open(false);
+})();
 </script>
 </body>
 </html>
